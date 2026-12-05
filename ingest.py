@@ -8,7 +8,7 @@ from io import StringIO
 
 RAW_FILE = "data/raw_events.parquet"
 INGEST_CONFIG_FILE = "ingest_config.json"
-CONFIG_FILE = "config.json"
+CONFIG_FILE = "features/config.json"
 
 def _load_json(path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:

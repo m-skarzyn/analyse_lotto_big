@@ -18,9 +18,10 @@ pip install pandas pyarrow lightgbm scikit-learn requests joblib
 ```text
 analyse_lotto_big/
 ├── ingest_config.json           # Konfiguracja pobierania danych z sieci (URL, separator, format daty, flaga nagłówka `has_header` oraz mapowanie po nazwach lub indeksach kolumn).
-├── config.json                  # Konfiguracja reguły wyliczania `L_GROUP` (dzielnik, separator) oraz definicje metryk (`features`), które mają być wyliczane i testowane przez model.
-├── ingest.py                    # Skrypt pobierający CSV, mapujący kolumny, wyliczający `YEAR_LOS` oraz `L_GROUP`, a następnie dopisujący wyłącznie brakujące rekordy do `data/raw_events.parquet`.
-├── features.py                  # Silnik przeliczający wskaźniki historyczne (z przesunięciem w dół bez wycieku danych z przyszłości) oraz generujący sztuczny wiersz kolejnego losowania (wtorek, czwartek, sobota) wyłącznie w pamięci RAM.
+├── features/
+│   ├── config.json              # Konfiguracja reguły wyliczania `L_GROUP` oraz definicje metryk (`features`).
+│   ├── features.py              # Silnik przeliczający wskaźniki historyczne i generujący wiersz przyszłości w RAM.
+│   └── features_doc.MD          # Dokumentacja aktywnych cech i ich metod obliczania.
 ├── train.py                     # Skrypt trenujący nowy model `LightGBM` z automatyczną selekcją cech (*Permutation Importance*) i zapisujący wersję modelu w katalogu `models/`.
 ├── predict.py                   # Główny skrypt codziennego obiegu: pobiera nowe rekordy, sprawdza trafność wcześniejszych predykcji w `logs/predictions.parquet` i generuje prognozę na kolejną datę.
 ├── README.md                    # Dokumentacja projektu
@@ -95,7 +96,7 @@ python predict.py --url "https://inny-adres.pl/aktualne.csv"
 ```
 
 ### Krok 3: Dodawanie nowych statystyk (eksperymenty)
-1. Otwórz plik `config.json` i dopisz nowy obiekt do listy `"features"` (np. z innym oknem `window` lub `years_back`).
+1. Otwórz plik `config.json` i dopisz nowy obiekt do listy `"features"`
 2. Uruchom ponownie trening:
    ```bash
    python train.py

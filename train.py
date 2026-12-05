@@ -69,6 +69,6 @@ def run_training(force: bool = False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Trening modelu klasyfikacji sekwencyjnej.")
-    parser.add_argument("--force", action="store_true", help="Wymuś ponowny trening mimo braku zmian w config.json")
+    parser.add_argument("--force", action="store_true", help="Wymuś ponowny trening mimo braku zmian w features/config.json")
     args = parser.parse_args()
     run_training(force=args.force)

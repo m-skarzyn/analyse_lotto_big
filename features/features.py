@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from ingest import compute_l_group
 
-CONFIG_FILE = "config.json"
+CONFIG_FILE = "features/config.json"
 FEATURES_FILE = "data/features_cache.parquet"
 
 def load_config() -> dict:
@@ -35,9 +35,13 @@ def _apply_feature_definitions(df: pd.DataFrame, buckets: pd.DataFrame, cfg: dic
     b_sum = buckets.sum(axis=1)
     b_span = buckets.max(axis=1) - buckets.min(axis=1)
     no_data_mask = buckets.isna().any(axis=1)
+    b_unique = buckets.nunique(axis=1)
+    
+    b_unique[no_data_mask] = np.nan
     b_sum[no_data_mask] = np.nan
     b_span[no_data_mask] = np.nan
-    stat_map = {"sum": b_sum, "span": b_span}
+
+    stat_map = {"sum": b_sum, "span": b_span, "unique": b_unique}
 
     for feat in cfg["features"]:
         fname = feat["name"]
@@ -47,7 +51,7 @@ def _apply_feature_definitions(df: pd.DataFrame, buckets: pd.DataFrame, cfg: dic
             res[fname] = pd.to_datetime(df["DATE_LOS"]).dt.weekday.astype("int32")
             
         elif ftype == "lag":
-            res[fname] = group_codes.shift(feat["lag"])
+            res[fname] = df["L_GROUP"].shift(feat["lag"]).astype("category")
             
         elif ftype == "current_year_freq":
             # Narastająca liczba wystąpień grupy z kroku N-1 w bieżącym roku (bez wycieku przyszłości)
