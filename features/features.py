@@ -121,7 +121,7 @@ def build_historical_features(raw_df: pd.DataFrame) -> pd.DataFrame:
     
     cols = cfg["group_rule"]["columns"]
     div = cfg["group_rule"]["divisor"]
-    buckets = np.floor(df[cols] / div + 0.5).astype("int32")
+    buckets = np.floor(df[cols] / div).astype("int32")
     
     feats = _apply_feature_definitions(df, buckets, cfg)
     full_df = pd.concat([df[["ID_LOS", "DATE_LOS", "YEAR_LOS", "L_GROUP"]], feats], axis=1)
@@ -139,7 +139,7 @@ def get_future_row_in_memory(raw_df: pd.DataFrame) -> tuple[date, pd.DataFrame]:
     
     cols = cfg["group_rule"]["columns"]
     div = cfg["group_rule"]["divisor"]
-    hist_buckets = np.floor(df_hist[cols] / div + 0.5).astype("int32")
+    hist_buckets = np.floor(df_hist[cols] / div).astype("int32")
     
     future_row = pd.DataFrame({
         "ID_LOS": [df_hist["ID_LOS"].iloc[-1] + 1],

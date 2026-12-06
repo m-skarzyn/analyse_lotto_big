@@ -18,7 +18,7 @@ def compute_l_group(df: pd.DataFrame, cfg: dict) -> pd.Series:
     cols = cfg["group_rule"]["columns"]
     div = cfg["group_rule"]["divisor"]
     sep = cfg["group_rule"]["separator"]
-    buckets = np.floor(df[cols] / div + 0.5).astype("int32")
+    buckets = np.floor(df[cols] / div).astype("int32")
     return buckets.astype(str).agg(sep.join, axis=1)
 
 def update_from_csv(url_override: str = None) -> int:
