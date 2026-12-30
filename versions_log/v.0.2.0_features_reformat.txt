@@ -1,0 +1,98 @@
+WERSJA 0.2.0 — REFAKTORYZACJA DEFINICJI CECH
+
+CEL
+Rozdzielić definicje cech modelu na osobne moduły w features/definitions/.
+features/config.json wskazuje, które definicje uruchomić i z jakimi parametrami.
+features/features.py pozostaje orkiestratorem obliczeń.
+
+Nie wprowadzać SQL, DuckDB ani nowych zależności. Zachować bieżące wyniki
+cech, brak wycieku danych oraz tworzenie przyszłego wiersza wyłącznie w RAM.
+
+ZAKRES PLIKÓW
+
+Zmienić:
+- features/features.py
+  Odpowiada za konfigurację, walidację, przygotowanie wspólnego kontekstu,
+  uruchamianie wybranych definicji oraz scalanie wyników.
+- features/config.json
+  Zachować group_rule. Każdy element features otrzymuje identyfikator
+  definition oraz obiekt params.
+- features/__init__.py
+  Zachować dotychczasowe eksporty funkcji używanych przez resztę aplikacji.
+- features/features_doc.MD
+  Opisać nowe moduły, parametry i rzeczywistą semantykę cech.
+- README.md i ai_context/PROJECT_CONTEXT.txt
+  Uaktualnić strukturę projektu i instrukcję dodawania cech.
+
+Utworzyć:
+- features/definitions/__init__.py
+- features/definitions/base.py z typem wspólnego kontekstu FeatureContext.
+- Jeden moduł na każdą z 12 aktywnych cech:
+  feat_prev_group.py, feat_lag2_group.py, feat_current_year_count.py,
+  feat_prev_3years_count.py, feat_freq_last_15.py, feat_freq_last_50.py,
+  feat_draws_since_seen.py, feat_day_of_week.py, feat_prev_bucket_sum.py,
+  feat_prev_bucket_span.py, feat_prev_unique_buckets.py,
+  feat_roll5_bucket_sum_mean.py.
+- tests/test_feature_definitions.py z testami zgodności i przypadków brzegowych.
+
+INTERFEJS DEFINICJI I KONFIGURACJA
+
+Każdy moduł udostępnia funkcję:
+    compute(context: FeatureContext, params: Mapping[str, object]) -> pd.Series
+
+Funkcja zwraca serię o indeksie zgodnym z wejściem. Orkiestrator przypisuje
+jej nazwę skonfigurowaną w JSON.
+
+Przykład wpisu:
+    {
+      "name": "feat_prev_group",
+      "definition": "feat_prev_group",
+      "params": { "lag": 1 }
+    }
+
+Dla definicji bez parametrów używać pustego obiektu params. Importować moduły
+wyłącznie z features.definitions. Walidować identyfikator, istnienie funkcji,
+unikalność nazw oraz wymagane parametry. Nieznana lub błędna definicja ma
+zwrócić czytelny błąd, nie może być pomijana po cichu.
+
+FeatureContext powinien udostępniać uporządkowaną ramkę z DATE_LOS, YEAR_LOS
+i L_GROUP oraz współdzielone dane koszyków/statystyk. Nie odtwarzać w każdym
+module tych samych kosztownych danych bez potrzeby.
+
+ZACHOWANIE I KOMPATYBILNOŚĆ
+
+Zachować API load_config, build_historical_features i
+get_future_row_in_memory. Nie zmieniać importów w train.py i predict.py.
+ingest.py pozostaje bez zmian; group_rule musi nadal być w konfiguracji.
+
+Zachować dokładnie obecną logikę:
+- Koszyki liczone są obecnie jako floor(L_i / divisor). Dokumentacja opisuje
+  inną metodę zaokrąglania; nie zmieniać obliczeń w ramach tego refaktoru.
+- draws_since_last dla niepustej poprzedniej grupy zwykle zwraca 0; nie
+  poprawiać znaczenia tej cechy przy przenoszeniu.
+- Zachować reset current_year_freq na granicy roku oraz zakres pełnych lat
+  w prev_years_freq.
+- Zachować obecne NaN dla początkowych wierszy, braków danych i niepełnych
+  okien.
+- Zachować porządek wierszy. day_of_week pozostaje wyjątkiem od przesunięcia,
+  bo data bieżącego losowania jest znana z góry.
+- Wiersz przyszłości nadal istnieje tylko w RAM; nie zapisywać go do plików
+  danych ani cache.
+
+Trening obecnie porównuje dostępne nazwy cech i group_rule, ale nie kod
+definicji. Nie zmieniać w tej wersji formatu modeli ani zachowania starych
+modeli; odnotować to ograniczenie do osobnej decyzji.
+
+TESTY I KRYTERIA UKOŃCZENIA
+
+1. Na kontrolowanym zbiorze porównać wszystkie 12 nowych wyników z wynikami
+   obecnej implementacji, łącznie z NaN, kategoriami, wartościami i indeksem.
+2. Sprawdzić pierwszy wiersz, granicę roku, krótką historię, brakujące dane
+   oraz wiersz przyszłości.
+3. Potwierdzić, że cache zawiera wyłącznie rzeczywiste zdarzenia i że
+   przyszły wiersz nie jest zapisywany.
+4. Uruchomić testy i sprawdzić, że trening oraz predykcja nadal korzystają
+   z dotychczasowych funkcji publicznych.
+
+Refaktoryzację uznać za gotową, gdy testy zgodności przechodzą i wyniki cech
+na kontrolnym zbiorze nie ulegają zmianie.

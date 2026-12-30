@@ -1,0 +1,6 @@
+{
+  "chat.useAgentsMdFile": false,
+  "chat.useNestedAgentsMdFiles": false,
+  "chat.useClaudeMdFile": false,
+  "chat.agentHost.handoffs.enabled": true
+}
