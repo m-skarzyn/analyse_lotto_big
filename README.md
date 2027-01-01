@@ -21,11 +21,16 @@ analyse_lotto_big/
 ├── features/
 │   ├── config.json              # Konfiguracja reguły wyliczania `L_GROUP` oraz definicje metryk (`features`).
 │   ├── features.py              # Silnik przeliczający wskaźniki historyczne i generujący wiersz przyszłości w RAM.
-│   └── features_doc.MD          # Dokumentacja aktywnych cech i ich metod obliczania.
+│   ├── features_doc.MD          # Dokumentacja aktywnych cech i ich metod obliczania.
+│   └── definitions/             # Oddzielne moduły `compute(context, params)` dla aktywnych cech
+│       ├── base.py              # Typ `FeatureContext` ze wspólnymi danymi i statystykami koszyków
+│       └── feat_*.py            # Jedna definicja każdej aktywnej cechy
+├── features_calculate.py        # Przelicza cache cech historycznych bez treningu modelu
 ├── train.py                     # Skrypt trenujący nowy model `LightGBM` z automatyczną selekcją cech (*Permutation Importance*) i zapisujący wersję modelu w katalogu `models/`.
 ├── predict.py                   # Główny skrypt codziennego obiegu: pobiera nowe rekordy, sprawdza trafność wcześniejszych predykcji w `logs/predictions.parquet` i generuje prognozę na kolejną datę.
 ├── README.md                    # Dokumentacja projektu
-├── PROJECT_CONTEXT.txt          # Opis projektu do wykorzystania w przyszłych promptach AI
+├── ai_context/
+│   └── PROJECT_CONTEXT.txt      # Opis projektu do wykorzystania w przyszłych promptach AI
 ├── requirements.txt             # lista bibliotek wymaganych do pracy
 ├── data/                        # (Tworzone automatycznie)
 │   ├── raw_events.parquet       # Czyste obserwacje historyczne
@@ -76,6 +81,14 @@ Plik obsługuje zarówno pliki CSV posiadające wiersz nagłówkowy, jak i pliki
 
 ## 4. Jak używać skryptów
 
+### Przeliczanie cech bez treningu
+
+Aby przebudować `data/features_cache.parquet` dla wszystkich zdarzeń w `data/raw_events.parquet`, bez pobierania danych i trenowania modelu, uruchom:
+
+```bash
+python features_calculate.py
+```
+
 ### Krok 1: Inicjalne pobranie danych i pierwszy trening
 Uruchom kolejno pobieranie danych historycznych oraz trening pierwszego modelu:
 
@@ -96,13 +109,15 @@ python predict.py --url "https://inny-adres.pl/aktualne.csv"
 ```
 
 ### Krok 3: Dodawanie nowych statystyk (eksperymenty)
-1. Otwórz plik `config.json` i dopisz nowy obiekt do listy `"features"`
-2. Uruchom ponownie trening:
+1. Dodaj moduł `features/definitions/feat_nazwa.py` z funkcją `compute(context, params) -> pd.Series`.
+2. Otwórz `features/config.json` i dodaj obiekt z unikalnym `name`, identyfikatorem `definition` oraz obiektem `params`.
+3. Zarejestruj definicję oraz schemat i walidację wymaganych parametrów w `features/features.py`; uzupełnij dokumentację w `features/features_doc.MD`.
+4. Uruchom ponownie trening:
    ```bash
    python train.py
    ```
    Skrypt wykryje nową cechę, sprawdzi jej przydatność i utworzy nową wersję modelu w katalogu `models/` bez usuwania starszych wersji.
-3. Aby wymusić ponowne przeliczenie modelu bez zmiany pliku `config.json` (np. po zebraniu dużej porcji nowych losowań), użyj flagi `--force`:
+5. Aby wymusić ponowne przeliczenie modelu bez zmiany pliku `config.json` (np. po zebraniu dużej porcji nowych losowań), użyj flagi `--force`:
    ```bash
    python train.py --force
    ```

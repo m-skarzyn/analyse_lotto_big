@@ -11,7 +11,7 @@ Zbudowanie lekkiego, lokalnego pipeline'u statystycznego/ML w Pythonie (środowi
   * L_1 .. L_6 (INT): 6 posortowanych rosnąco liczb całkowitych z przedziału 1..49 (nieużywane bezpośrednio jako cechy).
 - Wyliczane podczas ładowania (ingest.py -> data/raw_events.parquet):
   * YEAR_LOS (INT): rok wyciągnięty z DATE_LOS.
-  * L_GROUP (STRING): konkatenacja zaokrąglonych matematycznie (połówki w górę) wartości L_i/10 połączonych znakiem "_" (np. "0_1_2_2_3_4").
+  * L_GROUP (STRING): konkatenacja wartości floor(L_i/10) połączonych znakiem "_" (np. "0_1_2_2_3_4").
 - Plik cech historycznych (features.py -> data/features_cache.parquet):
   * Zawiera wyłącznie zaobserwowane zdarzenia oraz cechy (feat_*) przesunięte o 1 krok w dół (shift(1)), aby wiersz N widział wyłącznie przeszłość (brak wycieku danych).
 - Log predykcji (predict.py -> logs/predictions.parquet):
@@ -25,17 +25,18 @@ Zbudowanie lekkiego, lokalnego pipeline'u statystycznego/ML w Pythonie (środowi
 
 4. ARCHITEKTURA SKRYPTÓW I KONFIGURACJI
 - ingest_config.json: Konfiguracja źródła CSV (csv_url, separator, encoding, date_format, flaga has_header oraz dwa słowniki mapowania: column_mapping_by_name dla plików z nagłówkiem oraz column_mapping_by_index dla plików bez nagłówka).
-- config.json: Parametryzacja tworzenia L_GROUP (divisor=10, separator="_") oraz deklaratywna lista metryk (features).
-  * Dostępne typy metryk w features.py:
-  * day_of_week, lag, rolling_freq, draws_since_last, bucket_stat (sum/span), current_year_freq (narastająca liczba wystąpień grupy z kroku N-1 w bieżącym roku do momentu N-1), prev_years_freq (suma wystąpień grupy z kroku N-1 w K pełnych latach poprzedzających YEAR_LOS - nadaje wagę częstym układom względem rzadkich "rodzynków").
+- config.json: Parametryzacja tworzenia L_GROUP (divisor=10, separator="_") oraz lista metryk (features) z polami name, definition i params.
+  * Obliczenia aktywnych cech są podzielone na moduły features/definitions/feat_*.py z funkcją compute(context, params).
+  * Obecne definicje obejmują lag grupy i dnia, częstotliwości roczne i wieloletnie, draws_since, oraz statystyki koszyków.
 - ingest.py: Pobiera CSV, mapuje kolumny wg has_header (po nazwie lub indeksie 0-based), wylicza YEAR_LOS i L_GROUP, deduplikuje po (ID_LOS, DATE_LOS) i dopisuje nowe rekordy do data/raw_events.parquet.
-- features.py: Liczy cechy historyczne oraz tworzy tymczasowy wiersz N+1 (kolejny wt/czw/sob) wyłącznie w pamięci RAM na potrzeby predykcji.
+- features.py: Waliduje konfigurację, buduje wspólny FeatureContext, uruchamia definicje i scala wyniki; tworzy tymczasowy wiersz N+1 (kolejny wt/czw/sob) wyłącznie w pamięci RAM na potrzeby predykcji.
+- features_calculate.py: Samodzielnie przebudowuje features_cache.parquet ze wszystkich wierszy raw_events.parquet, bez uruchamiania treningu ani pobierania danych.
 - train.py: Wykrywa zmiany w config.json, przeprowadza czasowy podział 80/20, wykonuje selekcję cech metodą Permutation Importance (LGBMClassifier), trenuje finalny model na 100% historii (zachowując wszystkie klasy, w tym rzadkie) i zapisuje paczkę w models/model_YYYYMMDD_HHMMSS.joblib.
 - predict.py: Uruchamia ingest.py, weryfikuje wcześniejsze prognozy w logs/predictions.parquet po nadejściu wyników, a następnie uruchamia wszystkie zapisane wersje modeli na wierszu N+1 w RAM i dopisuje nowe prognozy do logu.
 
 5. ZASADY DALSZEGO ROZWOJU
 - Wiersz przyszłości (N+1) nigdy nie może być zapisywany do raw_events.parquet ani features_cache.parquet.
-- Nowe metryki powinny być dodawane jako nowe typy w features.py i konfigurowane poprzez config.json.
+- Nowe metryki powinny być dodawane jako moduły features/definitions/feat_*.py z funkcją compute(context, params), a następnie konfigurowane przez unikalną nazwę i definition oraz params w features/config.json.
 - Używamy wyłącznie biblioteki pyarrow (fastparquet jest wygaszany).
 - Zachowaj pełną parametryzację w config.json oraz ingest_config.json.
 - Pilnuj ścisłego przesunięcia czasowego (.shift(1)) przy dopisywaniu nowych typów statystyk w features.py.

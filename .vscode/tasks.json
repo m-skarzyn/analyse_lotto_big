@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Activate Python 3.14 venv",
+      "type": "shell",
+      "command": "source \"$HOME/.venvs/analyse_lotto_big-py314/bin/activate\"",
+      "options": {
+        "shell": {
+          "executable": "/bin/bash",
+          "args": ["-c"]
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

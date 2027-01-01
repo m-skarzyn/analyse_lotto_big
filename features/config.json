@@ -5,18 +5,17 @@
     "separator": "_"
   },
   "features": [
-    { "name": "feat_prev_group", "type": "lag", "lag": 1 },
-    { "name": "feat_lag2_group", "type": "lag", "lag": 2 },
-    { "name": "feat_current_year_count", "type": "current_year_freq" },
-    { "name": "feat_prev_3years_count", "type": "prev_years_freq", "years_back": 3 },
-    { "name": "feat_freq_last_15", "type": "rolling_freq", "window": 15 },
-    { "name": "feat_draws_since_seen", "type": "draws_since_last" },
-    { "name": "feat_day_of_week", "type": "day_of_week" },
-    { "name": "feat_prev_bucket_sum", "type": "bucket_stat", "stat": "sum", "lag": 1 },
-    { "name": "feat_prev_bucket_span", "type": "bucket_stat", "stat": "span", "lag": 1 },
-    
-    { "name": "feat_freq_last_50", "type": "rolling_freq", "window": 50 },
-    { "name": "feat_prev_unique_buckets", "type": "bucket_stat", "stat": "unique", "lag": 1 },
-    { "name": "feat_roll5_bucket_sum_mean", "type": "bucket_rolling_mean", "stat": "sum", "window": 5 }
+    { "name": "feat_prev_group", "definition": "feat_prev_group", "params": { "lag": 1 } },
+    { "name": "feat_lag2_group", "definition": "feat_lag2_group", "params": { "lag": 2 } },
+    { "name": "feat_current_year_count", "definition": "feat_current_year_count", "params": {} },
+    { "name": "feat_prev_3years_count", "definition": "feat_prev_3years_count", "params": { "years_back": 3 } },
+    { "name": "feat_freq_last_15", "definition": "feat_freq_last_15", "params": { "window": 15 } },
+    { "name": "feat_draws_since_seen", "definition": "feat_draws_since_seen", "params": {} },
+    { "name": "feat_day_of_week", "definition": "feat_day_of_week", "params": {} },
+    { "name": "feat_prev_bucket_sum", "definition": "feat_prev_bucket_sum", "params": { "lag": 1, "stat": "sum" } },
+    { "name": "feat_prev_bucket_span", "definition": "feat_prev_bucket_span", "params": { "lag": 1, "stat": "span" } },
+    { "name": "feat_freq_last_50", "definition": "feat_freq_last_50", "params": { "window": 50 } },
+    { "name": "feat_prev_unique_buckets", "definition": "feat_prev_unique_buckets", "params": { "lag": 1, "stat": "unique" } },
+    { "name": "feat_roll5_bucket_sum_mean", "definition": "feat_roll5_bucket_sum_mean", "params": { "window": 5, "stat": "sum" } }
   ]
 }
