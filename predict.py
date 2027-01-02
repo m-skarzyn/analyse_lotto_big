@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from ingest import update_from_csv, RAW_FILE
 from features import build_historical_features, get_future_row_in_memory
+from global_config import filter_observations, load_global_config
 
 MODELS_DIR = "models"
 PRED_LOG_FILE = "logs/predictions.parquet"
@@ -13,8 +14,14 @@ def run_pipeline(csv_url: str | None = None):
     os.makedirs("logs", exist_ok=True)
     added_count = update_from_csv(csv_url)
     print(f"Pobrano nowych losowań: {added_count}")
+    minimum_date = load_global_config()
+    minimum_date_value = minimum_date.isoformat() if minimum_date else None
 
     raw_df = pd.read_parquet(RAW_FILE, engine="pyarrow")
+    prediction_raw_df = filter_observations(raw_df, minimum_date)
+    if prediction_raw_df.empty:
+        raise ValueError("Brak obserwacji w lub po minimum_date; nie można przewidywać.")
+
     hist_df = build_historical_features(raw_df)
     
     models = sorted([f for f in os.listdir(MODELS_DIR) if f.endswith(".joblib")]) if os.path.exists(MODELS_DIR) else []
@@ -41,13 +48,19 @@ def run_pipeline(csv_url: str | None = None):
         ])
 
     # 2. Predykcja dla kolejnej daty wyłącznie w RAM
-    next_date, future_X = get_future_row_in_memory(raw_df)
+    next_date, future_X = get_future_row_in_memory(prediction_raw_df)
     
     new_predictions = []
     compatible_versions = []
     for m_file in models:
         bundle = joblib.load(os.path.join(MODELS_DIR, m_file))
         m_ver = bundle["version"]
+        if bundle.get("minimum_date") != minimum_date_value:
+            print(
+                f"Pominięto model {m_ver}: niezgodna minimum_date "
+                f"(model={bundle.get('minimum_date')}, konfiguracja={minimum_date_value})."
+            )
+            continue
         model = bundle["model"]
         req_feats = bundle["selected_features"]
         categorical_features = [
@@ -95,7 +108,10 @@ def run_pipeline(csv_url: str | None = None):
         log_df.to_parquet(PRED_LOG_FILE, engine="pyarrow", index=False)
 
     if not compatible_versions:
-        print("Brak modeli zgodnych z aktualnym formatem cech. Uruchom train.py --force.")
+        print(
+            "Brak modeli zgodnych z aktualną minimum_date i formatem cech. "
+            "Uruchom train.py --force."
+        )
         return
 
     latest_ver = compatible_versions[-1]

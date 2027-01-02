@@ -1,0 +1,50 @@
+WERSJA 0.2.1 — GLOBALNA KONFIGURACJA DATY GRANICZNEJ
+
+CEL
+Dodać global_config.json, aby ustawiać najwcześniejszą datę obserwacji
+używanej do treningu i generowania predykcji, bez zmieniania pełnego zbioru
+raw_events.parquet ani procesu ingest.py.
+
+ZAKRES I SEMANTYKA
+- Użyć pola minimum_date w formacie ISO YYYY-MM-DD.
+- Wartość null oznacza brak ograniczenia i zachowuje dotychczasowe działanie.
+- Data graniczna jest włączna.
+- Odfiltrować rekordy przed generowaniem cech, aby obserwacje sprzed granicy
+  nie wpływały na cechy ani próbki używane przez model.
+- W predict.py zachować pełną historię do aktualizacji actual_group w logu,
+  ale używać historii po odfiltrowaniu do wygenerowania cech przyszłego wiersza.
+- Zgłosić czytelny błąd, gdy po filtracji nie ma użytecznych obserwacji.
+- Zapisywać minimum_date w paczce modelu i uwzględniać ją przy ponownym
+  użyciu modeli oraz wyborze modeli do predykcji.
+- Starsze paczki modeli bez pola minimum_date traktować jako null.
+- Nie zmieniać ingest.py ani features_calculate.py.
+
+PLIKI I KROKI
+1. Utworzyć global_config.json z domyślną wartością minimum_date: null.
+2. Dodać wspólny loader konfiguracji i filtr daty z walidacją JSON oraz
+   formatu daty.
+3. W train.py odczytać konfigurację i filtrować raw events przed
+   build_historical_features. Sprawdzić, czy po filtracji pozostały dane do
+   treningu. Dodać minimum_date do paczki modelu oraz warunku pomijającego
+   trening przy istniejącym modelu.
+4. W predict.py zachować pełne dane do uzgadniania wcześniejszych predykcji,
+   a odfiltrowaną historię przekazać do generowania przyszłego wiersza.
+   Pomijać modele wytrenowane z inną wartością minimum_date; brak pola w
+   starszym modelu oznacza null. Przy braku zgodnych modeli wyświetlić
+   zrozumiały komunikat.
+5. Zaktualizować README.md o ustawieniu, formacie daty, włącznej granicy
+   i domyślnym zachowaniu.
+6. Dodać testy daty włącznej, null, nieprawidłowej konfiguracji, wpływu
+   odcięcia na trening i predykcję oraz zgodności modeli z konfiguracją.
+
+ZAŁOŻENIE POTWIERDZONE PRZEZ UŻYTKOWNIKA
+Filtrowanie przed generowaniem cech zeruje kontekst historyczny na granicy
+daty. Początkowe wiersze po granicy mogą nie mieć wymaganych cech opóźnionych
+i nie wejść do treningu po usunięciu braków. Ta sama granica włączna obowiązuje
+w treningu i predykcji.
+
+WALIDACJA
+Uruchomić najpierw ukierunkowane testy, następnie:
+    python -m unittest discover -s tests
+Sprawdzić, że null zachowuje dotychczasowe zachowanie oraz że rekordy sprzed
+daty granicznej są wykluczane przed obliczaniem cech.

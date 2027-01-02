@@ -18,6 +18,7 @@ pip install pandas pyarrow lightgbm scikit-learn requests joblib
 ```text
 analyse_lotto_big/
 ├── ingest_config.json           # Konfiguracja pobierania danych z sieci (URL, separator, format daty, flaga nagłówka `has_header` oraz mapowanie po nazwach lub indeksach kolumn).
+├── global_config.json           # Globalne ustawienia pipeline'u, w tym najwcześniejsza data używana przez trening i predykcję.
 ├── features/
 │   ├── config.json              # Konfiguracja reguły wyliczania `L_GROUP` oraz definicje metryk (`features`).
 │   ├── features.py              # Silnik przeliczający wskaźniki historyczne i generujący wiersz przyszłości w RAM.
@@ -43,7 +44,24 @@ analyse_lotto_big/
 
 ## 3. Konfiguracja przed pierwszym uruchomieniem
 
-### A. Dostosowanie źródła CSV (`ingest_config.json`)
+### A. Globalna konfiguracja daty (`global_config.json`)
+Ustaw `minimum_date`, aby ograniczyć obserwacje używane przez trening oraz
+generowanie predykcji. Data musi być zapisana w formacie `YYYY-MM-DD` i jest
+włączna. Wartość `null` zachowuje użycie pełnej historii:
+
+```json
+{
+  "minimum_date": "2020-01-01"
+}
+```
+
+Wiersze wcześniejsze niż `minimum_date` nie są używane do generowania cech
+treningowych ani cech przyszłego losowania. W `predict.py` pełna historia nadal
+jest wykorzystywana do uzupełniania wyników wcześniejszych predykcji. Plik
+`data/raw_events.parquet` pozostaje bez zmian. Po zmianie daty należy trenować
+nowy model; skrypt nie użyje modelu wytrenowanego z inną datą graniczną.
+
+### B. Dostosowanie źródła CSV (`ingest_config.json`)
 Plik obsługuje zarówno pliki CSV posiadające wiersz nagłówkowy, jak i pliki bez nagłówka (wskazanie po numerze kolumny licząc od `0`):
 
 ```json
